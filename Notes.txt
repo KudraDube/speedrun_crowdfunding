@@ -1,0 +1,121 @@
+Implementing the contribute() function
+
+
+The goal of this function is to allow anyone to contribute to the pool of funds. To do this effectively it will 
+need to do the following:
+
+Update the balances mapping
+Emit the Contribute event
+
+Kudra solution:
+
+function contribute() public payable {
+    mapping(address => uint256) public balances; // ❌ Error here
+    event Contribution(address, uint256);        // ❌ Error here
+}
+
+
+There are two reasons this fails:
+
+Scope: Variables created inside a function are "Local." They are born when the function starts and die when it ends. 
+A mapping needs to be "Global" (State Variable) so it can remember balances forever.
+
+Definition Rules: In Solidity, you are not allowed to define a new event or a public mapping inside a function. 
+These must be defined at the Contract level (the very top).
+
+The Correct Way to Structure It
+
+You have to separate the Definition from the Action.
+
+
+```
+
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.0;
+
+contract CrowdFund {
+    // 1. DEFINITIONS (The "House Walls" - stay here forever)
+    mapping(address => uint256) public balances;
+    event Contribution(address, uint256);
+
+    // 2. ACTIONS 
+    function contribute() public payable {
+        balances[msg.sender] += msg.value;
+        
+        emit Contribution(msg.sender, msg.value);
+    }
+}
+
+```
+
+
+For our execute() function:
+
+Make sure it can only be executed when the deadline has passed. If not then throw TooEarly
+If the threshold is met then trigger the fundingRecipient.complete method while sending the locked funds
+Otherwise set openToWithdraw to true so that people can get their funds back
+
+Check the FundingRecipient.sol to see what function you will call but DO NOT edit the FundingRecipient.sol as it 
+can slow the auto grading.
+
+Hint
+
+If the address(this).balance of the contract is over the threshold by the deadline, 
+you will want to call: fundingRecipient.complete{value: address(this).balance}()
+
+If the balance is less than the threshold, you want to set the openForWithdraw bool to 
+true which will allow users to withdraw() their funds.
+
+
+Timing
+🏃You'll have 30 seconds after deploying until the deadline is reached, you can adjust this in the contract to 
+make it longer if that helps you test.
+
+👩‍💻 Go update the timeLeft() view function so that it returns how much time is left.
+
+⚠️ Be careful! If block.timestamp >= deadline you want to return 0;
+
+🔎 Hint
+If the deadline is greater than block.timestamp then return the difference between the two. Otherwise return 0.
+
+
+🎯 Solution
+function timeLeft() public view returns (uint256) {
+	return deadline > block.timestamp ? deadline - block.timestamp : 0;
+}
+
+Explanation of the code above:
+
+
+Scenario A: The Deadline is in the FUTURE
+Imagine you set your deadline for 10:00 AM. It is currently 9:55 AM.
+
+The Check: Is 10:00 > 09:55? Yes (True).
+
+The Math: It executes the first part of the code: deadline - block.timestamp.
+
+The Result: 10:00 minus 09:55 = 5 minutes.
+
+On your screen: You see a countdown showing 300 seconds (5 minutes) remaining.
+
+Scenario B: The Deadline is in the PAST
+Now imagine it is 10:05 AM, but your deadline was still 10:00 AM.
+
+The Check: Is 10:00 > 10:05? No (False).
+
+The Math: It skips the subtraction and jumps straight to the part after the colon: : 0.
+
+The Result: It returns exactly 0.
+
+On your screen: You see 0. This tells your execute() function that it is now safe to run.
+
+
+
+Checkpoint 4: 💵 Receive Function / UX 🙎
+
+
+Use the receive() function in solidity to "catch" ETH sent to the contract without a specific method indicated and 
+call contribute() to update balances.
+
+
+
